@@ -41,7 +41,7 @@ export interface WalkBehindTractorInfo extends BaseProductInfo {
     engineBrand: string
 };
 
-export interface TrackterInfo extends BaseProductInfo {
+export interface TractorInfo extends BaseProductInfo {
     model: string,
     power: string,
     driveTrain: string

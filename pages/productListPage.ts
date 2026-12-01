@@ -1,64 +1,90 @@
-import { Page, expect} from '@playwright/test';
+import { expect, Page } from '@playwright/test';
 import { BasePage } from './basePage';
 import { ProductListInfo } from '../types/dataType.type';
+import { uiText } from '../test-data/uiText.data';
 
-export class ProductListPage extends BasePage{
-    constructor(page: Page) {
-        super(page);
-    };
+export class ProductListPage extends BasePage {
+  constructor(page: Page) {
+    super(page);
+  }
 
-    async validateHeaderAllProduct() {
-        await expect(this.page.locator('h1', {hasText: 'สินค้าทั้งหมด'})).toBeVisible();
-    };
+  private get pageHeading() {
+    return this.page.getByRole('heading', { level: 1 });
+  }
 
-    async validateHeaderCategory(headerName: string) {
-        await expect(this.page.locator('h1', {hasText: headerName}).first()).toBeVisible();
-    };
+  private get productCards() {
+    return this.page.locator('.rounded-card.bg-white.shadow-card');
+  }
 
-    async validateHeaderSearching(searchingName: string) {
-        const headerSearching = new RegExp(`ผลการค้นหา\\s+"${searchingName}"`)
-        await expect(this.page.locator('h1', {hasText: headerSearching})).toBeVisible();
-    };
+  private get filterGroups() {
+    return this.page.locator('div.-mx-3\\.5.flex.gap-2');
+  }
 
-    async validateProductFilter() {
-        const filterButtons = this.page.locator('div.-mx-3\\.5.flex.gap-2 button').first();
-        const buttonTexts = await filterButtons.allInnerTexts();
-        const cleanedTexts = buttonTexts.map(text => text.trim());
+  private get noResultsMessage() {
+    return this.page.getByText(uiText.search.noResultsMessage, { exact: true });
+  }
 
-        expect(cleanedTexts).toEqual(['มือ 1', 'มือสอง', 'โปรโมชั่น', 'ผ่อนได้']);
-    };
+  private get searchResultCount() {
+    return this.page.getByText(uiText.search.resultCountPattern);
+  }
 
-    async validateProductSort() {
-        const filterButtons = this.page.locator('div.-mx-3\\.5.flex.gap-2 button').nth(1);
-        const buttonTexts = await filterButtons.allInnerTexts();
-        const cleanedTexts = buttonTexts.map(text => text.trim());
+  async validateHeaderAllProduct() {
+    await expect(this.pageHeading).toHaveText(uiText.productList.allProductsHeading);
+  }
 
-        expect(cleanedTexts).toEqual(['มาใหม่ล่าสุด', 'ราคาน้อยไปมาก', 'ราคามากไปน้อย']);
-    };
+  async validateHeaderCategory(category: keyof typeof uiText.category) {
+    await expect(this.pageHeading).toHaveText(uiText.category[category]);
+  }
 
-    async validateSearchResultCount() {
-        const productCount = await this.page.locator('.rounded-card.bg-white.shadow-card').count();
-        const productNumberLabel = new RegExp(`พบ\\s+${productCount}\\s+รายการ`);
-        await expect(this.page.locator('p', {hasText: productNumberLabel})).toBeVisible();
-    };
+  async validateHeaderSearching(searchTerm: string) {
+    await expect(this.pageHeading).toContainText(`${uiText.search.resultsHeading} "${searchTerm}"`);
+  }
 
-    async validateProductInfo(productInfo: ProductListInfo) {
-        await expect(this.page.locator('h3', {hasText: new RegExp(`^${productInfo.name}$`)})).toBeVisible();
-        await expect(this.page.locator('h3', {hasText: new RegExp(`^${productInfo.name}$`)})
-                              .locator('xpath=following-sibling::div[1]')
-                              .locator('span[data-card-line="true"]', {hasText: `฿${productInfo.price}`})).toBeVisible();
-    };
+  async validateProductFilter() {
+    const filterButtons = this.filterGroups.first().getByRole('button');
+    await expect(filterButtons).toHaveText([...uiText.productList.filters]);
+  }
 
-    async selectProduct(productInfo?: ProductListInfo) {
-        if (!productInfo) {
-            await this.page.locator('.rounded-card.bg-white.shadow-card').first().click();
-        } else {
-            await this.validateProductInfo(productInfo);
-            await this.page.locator('h3', {hasText: productInfo.name}).click();
-        };
-    };
+  async validateProductSort() {
+    const sortButtons = this.filterGroups.nth(1).getByRole('button');
+    await expect(sortButtons).toHaveText([...uiText.productList.sortOptions]);
+  }
 
-    async notFoundProductLabel() {
-        await expect(this.page.locator('p', {hasText: 'ไม่พบสินค้าที่ค้นหา ลองพิมพ์ยี่ห้อหรือรุ่นสั้นลง หรือทักไลน์ร้านให้ช่วยหาได้เลย'})).toBeVisible();
-    };
-};
+  async validateSearchResultCount() {
+    const hasNoResults = await this.noResultsMessage.isVisible();
+    const productCount = hasNoResults ? 0 : await this.productCards.count();
+
+    await expect(this.searchResultCount).toHaveText(uiText.search.resultCount(productCount));
+  }
+
+  async validateProductInfo(productInfo: ProductListInfo) {
+    const productHeading = this.page.getByRole('heading', {
+      name: productInfo.name,
+      exact: true,
+    });
+    const productCard = this.productCards.filter({ has: productHeading });
+
+    await expect(productHeading).toBeVisible();
+    await expect(
+      productCard.getByText(`${uiText.currency.symbol}${productInfo.price}`, { exact: true }),
+    ).toBeVisible();
+  }
+
+  async selectProduct(productInfo?: ProductListInfo) {
+    if (productInfo) {
+      const productHeading = this.page.getByRole('heading', {
+        name: productInfo.name,
+        exact: true,
+      });
+      await expect(productHeading).toBeVisible();
+      await productHeading.click();
+      return;
+    }
+
+    await this.productCards.first().click();
+  }
+
+  async validateNoSearchResults() {
+    await expect(this.noResultsMessage).toBeVisible();
+  }
+}

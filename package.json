@@ -3,7 +3,11 @@
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
-  "scripts": {},
+  "scripts": {
+    "test": "playwright test",
+    "test:search": "playwright test tests/SOMKID_SC_01_searching_feature",
+    "test:cart-empty": "playwright test tests/SOMKID_SC_15_empty_cart_feature/SOMKID_CART_01.spec.ts"
+  },
   "keywords": [],
   "type": "commonjs",
   "devDependencies": {
